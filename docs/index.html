@@ -386,6 +386,14 @@
           <li><strong>Mobile fix (Nov 19):</strong> on my phone, the "My recipes" section slid right and was cut off. The cause was the scrapbook tilt: a tilt turns around the middle of the card, and on a phone my 24 recipes stack in one long column, so the card is almost 10,000px tall and its top swung about 30px sideways. On a computer the 3-column board kept it short, so I never saw it. I removed the tilt from that one card. It only showed up with real data on a real phone.</li>
           <li><strong>Edit recipes after cooking (Nov 19):</strong> I tried a recipe, changed it as I cooked, and it didn't turn out that well, but the app had no way to record that. Now a saved recipe has <strong>✏️ Edit recipe</strong> (title, ingredients, steps, and the rest), a separate <strong>📝 My notes</strong> field that shows as a sticky note at the top of the recipe and is included in search, and a new <strong>😐 Tried, just OK</strong> status for recipes that need work or that I didn't like. I made it a status, not a chapter, so a so-so soup stays in its soup chapter. Editing replaces the old ingredients, so My notes is the record of what I changed.</li>
           <li><strong>Cost & time this week:</strong> $5.51 ($5.50 Claude Code, my share of a $22/month Pro plan, + about $0.01 OpenRouter) · 3 hours</li>
+          <li><strong>Feedback fixes (Nov 30):</strong>
+            <ul>
+              <li><strong>Daily save limit per account:</strong> like the AI limit, each account can now save 50 recipes, 20 chapters, and 150 photos per 24 hours, so a leaked password or a runaway script can't fill the database or photo storage. Deleting and saving again still counts. I tested it with the limits lowered on the second account: the first chapter saved, the second chapter and a recipe were refused with a clear message, and nothing extra was saved (<a href="https://github.com/building-with-ai-f26/aeb10033-fallproject/blob/main/SECURITY.md">SECURITY.md</a>, check 15).</li>
+              <li><strong>Live analytics:</strong> PostHog's event list for the last 30 days, filtered to the live Render site, showing pageviews from <code>aeb10033-fallproject.onrender.com</code> (visitors appear only as random IDs):
+                <img class="showcase-img" src="build3-posthog-live.png" alt="PostHog Activity, Events tab, last 30 days, filtered to the onrender.com URL: a list of Pageview and Pageleave events from aeb10033-fallproject.onrender.com, each with an anonymous person ID" />
+              </li>
+            </ul>
+          </li>
         </ul>
       </div>
 

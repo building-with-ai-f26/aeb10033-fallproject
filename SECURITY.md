@@ -39,6 +39,7 @@
 | 12 | Logs | Server logs never include emails, passwords, tokens, or recipe text from sign-in | ✅ (recipe titles are logged) |
 | 13 | Dependencies (`npm audit`) | The app uses only Node.js built-in modules: no `package.json`, no `node_modules`, no npm packages | ✅ nothing to audit. Keeping Node up to date (`NODE_VERSION=22` on Render) is the only dependency. |
 | 14 | Manual database backup | `node scripts/backup-export.js` signs in as me and copies my recipes, chapters, and photos to `data/backups/` (git-ignored). It only reads from Supabase | ✅ Nov 19: 29 recipes, 2 chapters, 57 photos (15 MB). I checked that every photo the recipes use is in the backup and no file is empty. |
+| 15 | **Daily save limit per account** (added Nov 30 after Build 3 feedback) | Each account can save 50 recipes, 20 chapters, and 150 photos per 24 hours ([`save-limits.js`](save-limits.js)). Every save adds a row to `daily_saves`, which has no delete rule, so deleting and saving again still counts. Automated tests in [`tests/save-limits.test.js`](tests/save-limits.test.js). Then on Nov 30 I ran a test copy of the app with the limits lowered (1 chapter, 0 recipes, 0 photos) and used the second account: added a chapter, tried a second chapter, tried to save a recipe. Also tried reading and adding `daily_saves` rows with only the public key | ✅ first chapter saved; second chapter refused (429, "You've reached the daily limit of 1 chapters saved in 24 hours. Try again tomorrow."); recipe refused (429, same message for recipes) and nothing was saved. Public key alone: empty list, adding refused by Row Level Security. 6 of 6 automated tests pass. |
 
 ## What I found and fixed
 
@@ -51,6 +52,7 @@
 | **A request could choose the AI model** | Someone signed in could ask for the most expensive model on my key | The server always uses the model set in `.env` |
 | **No protective headers** | Another site could show the app inside a frame and trick clicks | Added `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` |
 | **The OpenRouter key would have been usable by anyone** | Before sign-in, a public URL meant anyone could run AI reads | Sign-in plus the per-account daily limit |
+| **No limit on saving** (from Build 3 feedback) | A leaked password or a runaway script could fill the database and photo storage | A daily limit per account on recipes, chapters, and photos, refused before anything is saved (check 15) |
 
 ## What is left (known risks I'm accepting for now)
 
@@ -60,7 +62,7 @@
 - **SSRF check has a small timing gap (DNS rebinding).** The address is checked, then fetched; a hostile website could change its address between the two. Hard to pull off, and the server holds no private services besides itself.
 - **The daily AI limit is per account, not for the whole app.** With 2 accounts the worst case is about 60 reads a day (≈ $0.12), and the OpenRouter key's $10 credit limit caps the total either way.
 - **Backups are manual.** Supabase's free plan has no automatic backups or point-in-time restore. I run `node scripts/backup-export.js` before risky changes; nothing runs it on a schedule yet.
-- **No per-visitor limit on saving recipes, chapters, or photos.** Only the AI route has a daily limit. Accounts are invite-only (sign-up is off), so only people I added can save anything, and each account can only fill its own space. Supabase's free plan caps the database at 500 MB and storage at 1 GB either way.
+- **The save limit counts saves, not size.** 150 photos a day could still use a lot of storage. Photos are resized to JPEG in the browser first, uploads are capped at 40 MB per request, and Supabase's free plan caps storage at 1 GB either way. A save that fails partway still counts against the limit.
 - **Free-plan pauses.** Render sleeps after ~15 minutes idle (the first visit takes 30–60 seconds), and Supabase pauses a free project after about a week with no activity.
 - **Error messages can include Supabase's error text** (for example "Database error (400): …"). They don't contain keys or other people's data.
 - **Editing the same recipe in two tabs at the same moment**: the last save wins.

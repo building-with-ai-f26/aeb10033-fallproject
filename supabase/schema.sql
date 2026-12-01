@@ -37,6 +37,28 @@ create table if not exists public.ai_reads (
 );
 create index if not exists ai_reads_user_time_idx on public.ai_reads (user_id, created_at);
 
+-- ---------- Saves, for the daily save limit per account (Build 3 fix) ----------
+-- One row for each recipe, chapter, or photo saved. Like ai_reads, there is no delete rule,
+-- so deleting a recipe doesn't reset the limit. Limits are in save-limits.js.
+create table if not exists public.daily_saves (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  kind text not null check (kind in ('recipe', 'chapter', 'photo')),
+  created_at timestamptz not null default now()
+);
+create index if not exists daily_saves_user_time_idx on public.daily_saves (user_id, created_at);
+alter table public.daily_saves enable row level security;
+
+drop policy if exists "read own saves" on public.daily_saves;
+create policy "read own saves" on public.daily_saves
+  for select to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "add own saves" on public.daily_saves;
+create policy "add own saves" on public.daily_saves
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
 -- ---------- Turn on the locks ----------
 alter table public.recipes enable row level security;
 alter table public.chapters enable row level security;
