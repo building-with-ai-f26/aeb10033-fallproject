@@ -10,6 +10,7 @@ const { searchRecipe } = require("./search.js");
 const { shortTime } = require("./recipe-time.js");
 const { safeFetch, BlockedLinkError } = require("./safe-fetch.js");
 const { NUTRITION_RULE, NUTRITION_SCHEMA, cleanNutrition } = require("./nutrition.js");
+const { SAVE_LIMITS, checkSaves } = require("./save-limits.js");
 
 // ---- Settings (secrets come from .env, never from this file) ----
 try {
@@ -684,6 +685,22 @@ async function useAiRead(user) {
   if (!added.ok) throw new Error(`Couldn't record the AI read (${added.status}).`);
 }
 
+// Daily save limit, like the AI one: count this account's saves in the last 24 hours,
+// refuse if this request would pass a limit (nothing is saved), otherwise record them.
+// adding is like { recipe: 1, photo: 3 }. Limits are in save-limits.js.
+async function useSaves(user, adding) {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const most = Object.values(SAVE_LIMITS).reduce((a, b) => a + b, 0);
+  const recent = await supabase(`/rest/v1/daily_saves?select=kind&created_at=gte.${encodeURIComponent(since)}&limit=${most}`, { token: user.token });
+  if (!recent.ok) throw new Error(`Couldn't check the daily save limit (${recent.status}).`);
+  const message = checkSaves(recent.data.map((row) => row.kind), adding);
+  if (message) throw new UserError(message, 429);
+  const rows = Object.entries(adding).flatMap(([kind, count]) => Array.from({ length: count }, () => ({ kind })));
+  if (!rows.length) return;
+  const added = await supabase("/rest/v1/daily_saves", { method: "POST", token: user.token, body: rows, headers: { Prefer: "return=minimal" } });
+  if (!added.ok) throw new Error(`Couldn't record the save (${added.status}).`);
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   // Standard protections on every response: don't guess file types (nosniff), don't let other
@@ -800,6 +817,8 @@ const server = http.createServer(async (req, res) => {
       if (!clean.title) return sendJson(res, 400, { error: "A recipe needs a title." });
       if (!images.every(isJpegDataUrl)) return sendJson(res, 400, { error: "Images must be JPEG data URLs." });
       if (cover_image && !isJpegDataUrl(cover_image)) return sendJson(res, 400, { error: "The cover photo must be a JPEG data URL." });
+      const coverPhotos = cover_image || (photo_url && !no_cover) ? 1 : 0;
+      await useSaves(user, { recipe: 1, photo: images.length + coverPhotos });
 
       const id = crypto.randomUUID();
       const imageFiles = await Promise.all(images.map((dataUrl, i) => saveJpeg(user, dataUrl, `${id}-${i + 1}.jpg`)));
@@ -834,6 +853,7 @@ const server = http.createServer(async (req, res) => {
       if ((await chapterNames(user)).some((n) => n.toLowerCase() === cleanName.toLowerCase())) {
         return sendJson(res, 400, { error: `You already have a "${cleanName}" chapter.` });
       }
+      await useSaves(user, { chapter: 1 });
       // Keep just the first emoji (or character) typed; default to a notebook.
       const firstSymbol = [...new Intl.Segmenter().segment(String(emoji).trim())][0]?.segment;
       await db(user, "chapters", { method: "POST", body: { name: cleanName, emoji: firstSymbol || "📒" }, headers: { Prefer: "return=minimal" } });
@@ -879,9 +899,11 @@ const server = http.createServer(async (req, res) => {
     const coverRoute = url.pathname.match(/^\/api\/recipes\/([\w-]+)\/cover$/);
     if (req.method === "PUT" && coverRoute) {
       const { image, screenshot, photo_url, none, cropped } = await readJson(req);
+      if (image !== undefined && !isJpegDataUrl(image)) return sendJson(res, 400, { error: "The cover photo must be a JPEG data URL." });
+      if (image !== undefined || photo_url !== undefined) await useSaves(user, { photo: 1 }); // a new photo file
       let newCover = "";
       if (image !== undefined) {
-        if (!isJpegDataUrl(image)) return sendJson(res, 400, { error: "The cover photo must be a JPEG data URL." });
+        // checked above; it's saved below
       } else if (photo_url !== undefined) {
         newCover = await downloadPhoto(user, String(photo_url), coverRoute[1]);
         if (!newCover) return sendJson(res, 400, { error: "Couldn't download that photo." });
@@ -925,6 +947,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && shotsRoute) {
       const { images = [] } = await readJson(req);
       if (!images.length || !images.every(isJpegDataUrl)) return sendJson(res, 400, { error: "Add at least one JPEG photo." });
+      await useSaves(user, { photo: images.length });
       const updated = await changeRecipe(user, shotsRoute[1], async (r) => {
         const added = await Promise.all(images.map((dataUrl) => saveJpeg(user, dataUrl, `${r.id}-${crypto.randomUUID().slice(0, 8)}.jpg`)));
         if (r.no_cover) {
@@ -966,7 +989,7 @@ const server = http.createServer(async (req, res) => {
 // to reuse the AI step without starting a server.
 if (require.main === module) {
   server.listen(PORT, HOST, () => {
-    console.log(`Scrapbook Kitchen running at http://localhost:${PORT} (model: ${MODEL}, analytics: ${POSTHOG_KEY ? "on" : "off"}, daily AI limit: ${DAILY_AI_LIMIT})`);
+    console.log(`Scrapbook Kitchen running at http://localhost:${PORT} (model: ${MODEL}, analytics: ${POSTHOG_KEY ? "on" : "off"}, daily AI limit: ${DAILY_AI_LIMIT}, daily save limits: ${SAVE_LIMITS.recipe} recipes, ${SAVE_LIMITS.chapter} chapters, ${SAVE_LIMITS.photo} photos)`);
   });
 }
 
