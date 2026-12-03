@@ -14,7 +14,7 @@
 
 ## How the app is locked
 
-- **Invite-only sign-in.** Public sign-up is turned off in Supabase; I add accounts myself in the dashboard. Sign-in is email + password.
+- **Email + password accounts.** Anyone can create one (open since Build 5; invite-only before that). The server allows 5 new accounts per hour per internet address and needs a password of at least 8 characters ([`signup-limits.js`](signup-limits.js)).
 - **Every request needs a sign-in**, except the page itself (which shows the sign-in card) and `/health` (which only says `{"ok":true}`).
 - **Sign-in tokens live in cookies** the page's JavaScript can't read (`HttpOnly`), only sent over https on the live site (`Secure`), and not sent with other sites' forms (`SameSite=Lax`).
 - **Row Level Security in the database.** Every row in `recipes`, `chapters`, and `ai_reads` has a `user_id`, and Supabase only returns or changes rows where it matches the signed-in person ([`supabase/schema.sql`](supabase/schema.sql)). The server sends each person's own token with every database call, so this lock applies even if the app's code had a bug.
@@ -29,7 +29,7 @@
 | 2 | Keys on the live site | Keys are set as Render environment variables, not in code. On Nov 19 I downloaded the live page and searched it for `sb_secret_`, `service_role`, `sk-or-`, `sk-ant-`, `sk-proj-`, `sk_live_`, `phx_`, and old-style Supabase keys (`eyJhbGci…`); the page loads no scripts from other sites except PostHog | ✅ 0 matches. Only the public PostHog `phc_` key is on the page. |
 | 3 | Signed-out requests refused | Called recipes, photos, chapters, and the AI with no sign-in and with a fake sign-in cookie, locally and on the live site | ✅ all 401 "Please sign in." |
 | 4 | Public key alone can't reach data | With only the publishable key: read `recipes`, `chapters`, `ai_reads`; add a recipe; list photos | ✅ empty lists; adding refused ("new row violates row-level security") |
-| 5 | Nobody can create an account | Tried to sign up a new account with the publishable key | ✅ refused ("Signups not allowed") |
+| 5 | Nobody can create an account (Build 3 only: sign-up was opened on purpose in Build 5) | Tried to sign up a new account with the publishable key | ✅ refused ("Signups not allowed") |
 | 6 | **Second account is locked out** | [Lock test](#lock-test-second-account) below, through the live app and directly against Supabase | ✅ 8 of 8 attempts refused |
 | 7 | AI spending | Each account gets 30 AI reads per 24 hours (`DAILY_AI_LIMIT`); the model is fixed by the server; asked OpenRouter for the key's own limit | ✅ the key has a **$10 credit limit** (about $0.09 used), so even a leaked key can't spend more |
 | 8 | Links can't reach private addresses (SSRF) | Automated tests in [`tests/safe-fetch.test.js`](tests/safe-fetch.test.js); pasted `http://localhost:3000` as a recipe link in the app | ✅ localhost, `127.0.0.1`, `[::1]`, `169.254.169.254`, hex and number tricks, `file://` all refused; the app said "That link points to a private address, so it can't be read." Real recipe sites still load. |
@@ -57,7 +57,13 @@
 
 ## What is left (known risks I'm accepting for now)
 
-- **Sign-in attempts are only limited by Supabase's built-in rate limits.** There's no lockout after many wrong passwords. Accounts are invite-only, which lowers the risk.
+- **Sign-in attempts are only limited by Supabase's built-in rate limits.** There's no lockout after many wrong passwords. All sign-ins reach Supabase from my server's address, so those limits are probably shared by everyone using the app: a busy moment, or someone misusing the form, could make others wait.
+- **Emails aren't confirmed.** Someone can sign up with a fake email, or with an email that isn't theirs. Supabase's built-in email only reaches my own project team, so confirming would need a paid or outside email service.
+- **No password reset and no delete-my-account button.** I can do both by hand in Supabase.
+- **The sign-up limit can be passed.** It lives in memory, so it resets when Render restarts, and someone could use many networks or call Supabase directly if they learned the publishable key. The app-wide AI limit (100 a day) still holds down spending through the app.
+- **Sign-up says when an email already has an account.** That helps people who forgot, but lets someone check whether an email is registered.
+- **Storage is shared.** Supabase's free 1 GB covers every account, so many accounts could fill it despite the daily save limits.
+- **Session recordings can show recipes.** PostHog hides what people type and their email, but recipes on screen can appear. The sign-in card says so.
 - **No CSRF token.** The app relies on `SameSite=Lax` cookies and JSON request bodies, which stop other websites' forms from making changes. Good enough for this app; a token would be stronger.
 - **No Content-Security-Policy.** The page uses inline scripts and PostHog's loader, so a strict policy needs more work.
 - **SSRF check has a small timing gap (DNS rebinding).** The address is checked, then fetched; a hostile website could change its address between the two. Hard to pull off, and the server holds no private services besides itself.

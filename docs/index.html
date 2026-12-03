@@ -183,7 +183,7 @@
     <section id="live-demo">
       <h2>Product Showcase (Prototype / Live App / 2-Min Video)</h2>
       <p>
-        <strong>Current Status:</strong> Build 4: recipe reading measured and improved (<a href="#evals">57 → 73 out of 80</a>), plus nutrition per serving. Live on the internet at <a href="https://aeb10033-fallproject.onrender.com">aeb10033-fallproject.onrender.com</a> (invite-only: sign-in needed)<br />
+        <strong>Current Status:</strong> Build 4: recipe reading measured and improved (<a href="#evals">57 → 73 out of 80</a>), plus nutrition per serving. Live on the internet at <a href="https://aeb10033-fallproject.onrender.com">aeb10033-fallproject.onrender.com</a> (anyone can create an account)<br />
         <strong>Demo:</strong> Screenshots of the app (taken in Build 2). Each account has its own private recipes and photos. See the <a href="https://github.com/building-with-ai-f26/aeb10033-fallproject/blob/main/SECURITY.md">security audit</a>.
       </p>
       <img class="showcase-img" src="build2abovethefold.png" alt="Scrapbook Kitchen's Add a recipe step: a drop zone for screenshots, a box for a recipe link, and a box for pasted recipe text" />
@@ -228,10 +228,10 @@
         <li><strong>The AI</strong> (Claude Haiku 5.5 through OpenRouter): returns the title, ingredients, steps, source, tags, chapter, nutrition per serving, and a list of anything it's unsure of. The API key stays in a private <code>.env</code> file and never goes to GitHub.</li>
         <li><strong>Hosting (new in v3):</strong> Render's free plan runs <code>server.js</code> and redeploys every time I merge to <code>main</code>. Keys live in Render's settings, never in the code. It sleeps when idle, so the first visit can take 30–60 seconds. I picked Render because the app needs a server (it reads links and calls the AI with a secret key) and no packages to install.</li>
         <li><strong>Database & photos (new in v3):</strong> Supabase holds each account's recipes and chapters in a database and its photos in a private storage bucket. Before, everything was files on my laptop, and free hosts wipe files on every restart. I picked Supabase over Neon because it also does sign-in and photo storage, and works with plain web requests, so the app still needs no packages.</li>
-        <li><strong>Sign-in & security (new in v3):</strong> Invite-only email + password accounts. I add people myself, which answers my pod's "multiple users" feedback. Row Level Security in the database and a per-account photo folder mean an account can only ever see its own recipes. Each account can do 30 AI reads a day, so the AI bill can't run away. Full details are in <a href="https://github.com/building-with-ai-f26/aeb10033-fallproject/blob/main/SECURITY.md"><code>SECURITY.md</code></a>.</li>
+        <li><strong>Sign-in & security (new in v3, opened in v5):</strong> Email + password accounts, which answers my pod's "multiple users" feedback. They were invite-only until Build 5; now anyone can create one, with no confirmation email. Row Level Security in the database and a per-account photo folder mean an account can only ever see its own recipes. Each account can do 30 AI reads a day, and the whole app 100, so the AI bill can't run away. Full details are in <a href="https://github.com/building-with-ai-f26/aeb10033-fallproject/blob/main/SECURITY.md"><code>SECURITY.md</code></a>.</li>
         <li><strong>Nutrition (new in v4):</strong> calories, protein, carbs, and fat per serving. If the source shows nutrition, the AI copies it; otherwise it estimates from the ingredients and the app labels it "estimated by AI," because estimates can be off by 20–30%. Changing the servings scales the numbers. My older recipes were filled in once by a script that backed everything up and asked before saving.</li>
         <li><strong>Evals (new in v4):</strong> <code>evals/run.js</code> sends 10 saved test inputs through the app's real AI step and writes a scorecard, so every prompt change can be measured on the same inputs.</li>
-        <li><strong>Analytics:</strong> PostHog on this page and in the app records pageviews, clicks, session replays (anything typed is hidden, and so is the signed-in email), and events for recipe read, recipe saved, search, and sign-in. They include counts, never recipe text. Live-site events are labeled <code>live_app</code>, separate from my laptop's <code>local_app</code>.</li>
+        <li><strong>Analytics:</strong> PostHog on this page and in the app records pageviews, clicks, session replays (anything typed is hidden, and so is the signed-in email), and events for recipe read, recipe saved, search, sign-up, and sign-in. They include counts, never recipe text. Live-site events are labeled <code>live_app</code>, separate from my laptop's <code>local_app</code>.</li>
       </ul>
 
       <h3>4. Unit Economics & Analytics Snapshot (Updated Weekly)</h3>
@@ -419,6 +419,7 @@
       <div class="log-entry">
         <h3>Build 5 · Ship.installer: Launch Ops, Rollback Check & 2-Min Video (Due Dec 7)</h3>
         <ul>
+          <li><strong>Open to anyone:</strong> strangers can create their own account instead of waiting for an invite. Before opening it, I added an app-wide limit of 100 AI reads a day (PR #25), because a per-account limit alone can be beaten by making many accounts. Sign-up is limited to 5 new accounts per hour per network. I skipped confirmation emails because Supabase's built-in email only reaches my own project team, so there's no password reset yet.</li>
           <li><strong>Launch Ops & Safety:</strong> [Verified no exposed keys, set spend cap, tested 2-minute rollback]</li>
           <li><strong>2-Minute Video & Final Polish:</strong> [Link/embed above]</li>
           <li><strong>Cost & time this week:</strong> $[0.00] · [0] hours</li>
