@@ -67,7 +67,7 @@ data/                Private, git-ignored: old local recipes, chapters, and phot
 - **Live settings** are Render environment variables, never files: `OPENROUTER_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `POSTHOG_KEY`, `HOST=0.0.0.0`, `NODE_VERSION=22`, optional `DAILY_AI_LIMIT`.
 - **Flow:** feature branch → `node --test` → I test locally in the browser → I say "commit" → PR with the template → I merge → Render deploys → check `/health` and sign in on my phone.
 - **Database changes:** edit `supabase/schema.sql` and say so in the PR; I run it in the Supabase SQL Editor before merging code that needs it. Never turn off Row Level Security.
-- **Rollback:** in Render, Events → pick the last good deploy → Rollback. Data lives in Supabase, so rolling back code never loses recipes.
+- **Rollback:** in Render, Events → pick the last good deploy → Rollback. Data lives in Supabase, so rolling back code never loses recipes. Tested Dec 3, 2026: back in 10.8 seconds, forward again (Manual Deploy → Deploy latest commit) in 39.2 seconds. Afterward, check that Auto-Deploy is back on.
 - **After shipping:** confirm `/health`, sign in on the live site, and check PostHog shows `live_app` events.
 
 ## 5. Ask Me First

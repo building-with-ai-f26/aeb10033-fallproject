@@ -183,7 +183,7 @@
     <section id="live-demo">
       <h2>Product Showcase (Prototype / Live App / 2-Min Video)</h2>
       <p>
-        <strong>Current Status:</strong> Build 4: recipe reading measured and improved (<a href="#evals">57 → 73 out of 80</a>), plus nutrition per serving. Live on the internet at <a href="https://aeb10033-fallproject.onrender.com">aeb10033-fallproject.onrender.com</a> (anyone can create an account)<br />
+        <strong>Current Status:</strong> Build 5: open to anyone, with a tested rollback. Build 4: recipe reading measured and improved (<a href="#evals">57 → 73 out of 80</a>), plus nutrition per serving. Live on the internet at <a href="https://aeb10033-fallproject.onrender.com">aeb10033-fallproject.onrender.com</a> (anyone can create an account)<br />
         <strong>Demo:</strong> Screenshots of the app (taken in Build 2). Each account has its own private recipes and photos. See the <a href="https://github.com/building-with-ai-f26/aeb10033-fallproject/blob/main/SECURITY.md">security audit</a>.
       </p>
       <img class="showcase-img" src="build2abovethefold.png" alt="Scrapbook Kitchen's Add a recipe step: a drop zone for screenshots, a box for a recipe link, and a box for pasted recipe text" />
@@ -238,7 +238,7 @@
       <div class="grid-2">
         <div class="stat-box">
           <div class="stat-label">Cumulative Build Spend</div>
-          <div class="stat-value">≈ $21.24</div>
+          <div class="stat-value">≈ $26.75</div>
         </div>
         <div class="stat-box">
           <div class="stat-label">Est. Cost Per User Run</div>
@@ -419,10 +419,13 @@
       <div class="log-entry">
         <h3>Build 5 · Ship.installer: Launch Ops, Rollback Check & 2-Min Video (Due Dec 7)</h3>
         <ul>
-          <li><strong>Open to anyone:</strong> strangers can create their own account instead of waiting for an invite. Before opening it, I added an app-wide limit of 100 AI reads a day (PR #25), because a per-account limit alone can be beaten by making many accounts. Sign-up is limited to 5 new accounts per hour per network. I skipped confirmation emails because Supabase's built-in email only reaches my own project team, so there's no password reset yet.</li>
-          <li><strong>Launch Ops & Safety:</strong> [Verified no exposed keys, set spend cap, tested 2-minute rollback]</li>
+          <li><strong>Open to anyone:</strong> strangers can create their own account instead of waiting for an invite. Before opening it, I added an app-wide limit of 100 AI reads a day (PR #25), because a per-account limit alone can be beaten by making many accounts. Sign-up is limited to 5 new accounts per hour per network. I skipped confirmation emails because Supabase's built-in email only reaches my own project team, so there's no password reset yet. Someone who hadn't seen the app tried it without my help, and everything worked for them.</li>
+          <li><strong>Rollback check (Dec 3):</strong> I rolled the live app back in Render from PR #27 to PR #25, the version before open sign-up. The rollback took 10.8 seconds. "Create an account" was gone and my recipes were still there, because data lives in Supabase, not in the code. Then I redeployed the latest version, which took 39.2 seconds, and sign-up came back. The rollback turned off Render's automatic deploys, so I turned them back on. Checking that setting is now part of my steps.
+            <img class="showcase-img" src="build5-rollback.png" alt="Render's Deploys page right after the rollback: PR #25 (e2dcbdb) is live, its trigger is Rollback, and it took 10.8 seconds. A notice says Auto-Deploy was disabled because of the rollback." />
+          </li>
+          <li><strong>Launch Ops & Safety:</strong> rechecked Dec 3. A search of all git history and of the live app and this page found no secret keys. <code>.env</code> was never committed. OpenRouter confirms my key's $10 limit, with $0.17 used so far. The second-account lock test passed again with an account made through the new sign-up form (<a href="https://github.com/building-with-ai-f26/aeb10033-fallproject/blob/main/SECURITY.md">SECURITY.md</a>).</li>
           <li><strong>2-Minute Video & Final Polish:</strong> [Link/embed above]</li>
-          <li><strong>Cost & time this week:</strong> $[0.00] · [0] hours</li>
+          <li><strong>Cost & time this week:</strong> ≈ $5.51 ($5.50 Claude Code, my share of a $22/month Pro plan, + about $0.01 OpenRouter for testing) · 1 hour</li>
         </ul>
       </div>
     </section>
