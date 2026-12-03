@@ -52,6 +52,7 @@
 | **A request could choose the AI model** | Someone signed in could ask for the most expensive model on my key | The server always uses the model set in `.env` |
 | **No protective headers** | Another site could show the app inside a frame and trick clicks | Added `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` |
 | **The OpenRouter key would have been usable by anyone** | Before sign-in, a public URL meant anyone could run AI reads | Sign-in plus the per-account daily limit |
+| **The AI limit was only per account** | Someone with many accounts could use 30 reads on each | An app-wide limit of 100 AI reads per 24 hours ([`ai-limits.js`](ai-limits.js)). A database function returns only the total count, never whose reads they were. Automated tests in [`tests/ai-limits.test.js`](tests/ai-limits.test.js) |
 | **No limit on saving** (from Build 3 feedback) | A leaked password or a runaway script could fill the database and photo storage | A daily limit per account on recipes, chapters, and photos, refused before anything is saved (check 15) |
 
 ## What is left (known risks I'm accepting for now)
@@ -60,7 +61,7 @@
 - **No CSRF token.** The app relies on `SameSite=Lax` cookies and JSON request bodies, which stop other websites' forms from making changes. Good enough for this app; a token would be stronger.
 - **No Content-Security-Policy.** The page uses inline scripts and PostHog's loader, so a strict policy needs more work.
 - **SSRF check has a small timing gap (DNS rebinding).** The address is checked, then fetched; a hostile website could change its address between the two. Hard to pull off, and the server holds no private services besides itself.
-- **The daily AI limit is per account, not for the whole app.** With 2 accounts the worst case is about 60 reads a day (≈ $0.12), and the OpenRouter key's $10 credit limit caps the total either way.
+- **The AI limits can be passed slightly by requests sent at the same moment**, because the server counts first and records second. Someone could also use up the app-wide limit on purpose, so nobody could read new recipes until it frees up. The OpenRouter key's $10 credit limit caps spending either way.
 - **Backups are manual.** Supabase's free plan has no automatic backups or point-in-time restore. I run `node scripts/backup-export.js` before risky changes; nothing runs it on a schedule yet.
 - **The save limit counts saves, not size.** 150 photos a day could still use a lot of storage. Photos are resized to JPEG in the browser first, uploads are capped at 40 MB per request, and Supabase's free plan caps storage at 1 GB either way. A save that fails partway still counts against the limit.
 - **Free-plan pauses.** Render sleeps after ~15 minutes idle (the first visit takes 30–60 seconds), and Supabase pauses a free project after about a week with no activity.

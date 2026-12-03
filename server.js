@@ -11,6 +11,7 @@ const { shortTime } = require("./recipe-time.js");
 const { safeFetch, BlockedLinkError } = require("./safe-fetch.js");
 const { NUTRITION_RULE, NUTRITION_SCHEMA, cleanNutrition } = require("./nutrition.js");
 const { SAVE_LIMITS, checkSaves } = require("./save-limits.js");
+const { APP_DAILY_AI_LIMIT, checkAiReads } = require("./ai-limits.js");
 
 // ---- Settings (secrets come from .env, never from this file) ----
 try {
@@ -673,14 +674,17 @@ async function chapterNames(user) {
   return (await allChapters(user)).map((c) => c.name);
 }
 
-// Count this account's AI reads in the last 24 hours; refuse past the limit, otherwise record one more.
+// Count the AI reads in the last 24 hours, by this account and by everyone; refuse past either
+// limit, otherwise record one more. Limits are DAILY_AI_LIMIT and ai-limits.js.
 async function useAiRead(user) {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const recent = await supabase(`/rest/v1/ai_reads?select=id&created_at=gte.${encodeURIComponent(since)}&limit=${DAILY_AI_LIMIT}`, { token: user.token });
   if (!recent.ok) throw new Error(`Couldn't check the daily AI limit (${recent.status}).`);
-  if (recent.data.length >= DAILY_AI_LIMIT) {
-    throw new UserError(`You've read ${DAILY_AI_LIMIT} recipes with AI in the last 24 hours, the daily limit. Try again tomorrow.`, 429);
-  }
+  // The database's lock rules hide other accounts' rows, so it only tells us the total.
+  const total = await supabase("/rest/v1/rpc/app_ai_reads_today", { method: "POST", token: user.token, body: {} });
+  if (!total.ok) throw new Error(`Couldn't check the app's daily AI limit (${total.status}).`);
+  const message = checkAiReads({ mine: recent.data.length, everyone: total.data, accountLimit: DAILY_AI_LIMIT });
+  if (message) throw new UserError(message, 429);
   const added = await supabase("/rest/v1/ai_reads", { method: "POST", token: user.token, body: {}, headers: { Prefer: "return=minimal" } });
   if (!added.ok) throw new Error(`Couldn't record the AI read (${added.status}).`);
 }
@@ -989,7 +993,7 @@ const server = http.createServer(async (req, res) => {
 // to reuse the AI step without starting a server.
 if (require.main === module) {
   server.listen(PORT, HOST, () => {
-    console.log(`Scrapbook Kitchen running at http://localhost:${PORT} (model: ${MODEL}, analytics: ${POSTHOG_KEY ? "on" : "off"}, daily AI limit: ${DAILY_AI_LIMIT}, daily save limits: ${SAVE_LIMITS.recipe} recipes, ${SAVE_LIMITS.chapter} chapters, ${SAVE_LIMITS.photo} photos)`);
+    console.log(`Scrapbook Kitchen running at http://localhost:${PORT} (model: ${MODEL}, analytics: ${POSTHOG_KEY ? "on" : "off"}, daily AI limit: ${DAILY_AI_LIMIT} per account and ${APP_DAILY_AI_LIMIT} for the app, daily save limits: ${SAVE_LIMITS.recipe} recipes, ${SAVE_LIMITS.chapter} chapters, ${SAVE_LIMITS.photo} photos)`);
   });
 }
 

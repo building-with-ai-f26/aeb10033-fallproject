@@ -6,7 +6,7 @@
 - **What this repo builds:** Scrapbook Kitchen, a personal recipe saver. You upload screenshots or photos of a recipe (social media posts, websites, cookbooks, handwritten cards) or paste text; AI turns them into a clean recipe you review, save as "want to try," "favorite," or "tried, just OK," search later, and edit with your own notes after cooking.
 - **Primary user & core workflow:** See the living PRD in `docs/index.html`.
 - **Tech stack:** Node.js 22+ using only built-in modules (no npm packages) / one HTML page with plain JavaScript / OpenRouter API (default model `anthropic/claude-haiku-5.5`) / Supabase (invite-only sign-in, `recipes` and `chapters` tables with Row Level Security, and a private `photos` bucket, all called with plain `fetch`) / hosted on Render at https://aeb10033-fallproject.onrender.com.
-- **Main files:** `server.js` (server, sign-in, AI prompt, link reading, database and photo calls), `safe-fetch.js` (refuses links to private addresses), `search.js` (search matching), `save-limits.js` (daily save limits per account), `recipe-time.js` (short times on cards), `nutrition.js` (nutrition rules and cleaning), and `public/index.html` (the page).
+- **Main files:** `server.js` (server, sign-in, AI prompt, link reading, database and photo calls), `safe-fetch.js` (refuses links to private addresses), `search.js` (search matching), `save-limits.js` (daily save limits per account), `ai-limits.js` (daily AI limits, per account and app-wide), `recipe-time.js` (short times on cards), `nutrition.js` (nutrition rules and cleaning), and `public/index.html` (the page).
 - **Security:** see `SECURITY.md` (what's locked, what was checked, known risks).
 
 ### Project structure
@@ -14,6 +14,7 @@
 server.js            Node server: routes, AI prompt + recipe format, link reading, photo files
 search.js            Search matching (whole words, also-matches, quick estimates)
 save-limits.js       Daily save limits per account (recipes, chapters, photos)
+ai-limits.js         Daily AI limits: per account, and 100 for the whole app
 recipe-time.js       Short recipe times for the board cards ("3 hours" -> "3 hr")
 nutrition.js         Nutrition per serving: what the AI is told, and cleaning before saving
 safe-fetch.js        Fetches pasted links and photos, refusing private addresses (SSRF protection)
