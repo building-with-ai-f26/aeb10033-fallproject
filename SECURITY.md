@@ -97,6 +97,8 @@
 
 The direct Supabase attempts skip my app entirely, so they show the database's own lock rules hold even if my server code had a bug.
 
+**Run again after opening sign-up (December 3, 2026):** this time B was an account created through the live app's own "Create an account" form, not one I invited. The lock test passed again: every attempt was refused.
+
 **Earlier manual checks (November 18, 2026):**
 - Signed in as B in the browser: the board shows **0 recipes**.
 - Opened one of A's photo addresses while signed in as B: `{"error":"Not found"}`. (The first try showed a cached copy; fixed as described above.)
