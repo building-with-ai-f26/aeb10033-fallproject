@@ -37,6 +37,25 @@ create table if not exists public.ai_reads (
 );
 create index if not exists ai_reads_user_time_idx on public.ai_reads (user_id, created_at);
 
+-- How many AI reads every account has used together in the last 24 hours, for the app-wide limit.
+-- "security definer" lets this one function count past the lock rules. It takes no input and
+-- returns only a number, never whose reads they were. Only signed-in people can call it.
+create index if not exists ai_reads_time_idx on public.ai_reads (created_at);
+create or replace function public.app_ai_reads_today()
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select pg_catalog.count(*)::integer
+  from public.ai_reads
+  where created_at >= pg_catalog.now() - interval '24 hours'
+    and created_at <= pg_catalog.now();
+$$;
+revoke execute on function public.app_ai_reads_today() from public, anon;
+grant execute on function public.app_ai_reads_today() to authenticated;
+
 -- ---------- Saves, for the daily save limit per account (Build 3 fix) ----------
 -- One row for each recipe, chapter, or photo saved. Like ai_reads, there is no delete rule,
 -- so deleting a recipe doesn't reset the limit. Limits are in save-limits.js.
