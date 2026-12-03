@@ -11,6 +11,7 @@ const { shortTime } = require("./recipe-time.js");
 const { safeFetch, BlockedLinkError } = require("./safe-fetch.js");
 const { NUTRITION_RULE, NUTRITION_SCHEMA, cleanNutrition } = require("./nutrition.js");
 const { SAVE_LIMITS, checkSaves } = require("./save-limits.js");
+const { checkSignup, makeSignupLimiter } = require("./signup-limits.js");
 const { APP_DAILY_AI_LIMIT, checkAiReads } = require("./ai-limits.js");
 
 // ---- Settings (secrets come from .env, never from this file) ----
@@ -486,12 +487,12 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-async function readJson(req) {
+async function readJson(req, maxBytes = MAX_UPLOAD_BYTES) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_UPLOAD_BYTES) throw new Error("Upload too large. Try fewer screenshots.");
+    if (size > maxBytes) throw new Error("Upload too large. Try fewer screenshots.");
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
@@ -573,6 +574,52 @@ function setSessionCookies(req, res, session) {
 
 function clearSessionCookies(req, res) {
   res.setHeader("Set-Cookie", [cookie(req, "sk_access", "", 0), cookie(req, "sk_refresh", "", 0)]);
+}
+
+// Sign-in and sign-up are open to strangers, so their requests are kept small.
+const SIGN_IN_BYTES = 10 * 1024;
+const signupLimiter = makeSignupLimiter();
+
+// The visitor's internet address. On Render, Cloudflare sets this header itself, so visitors can't fake it.
+function visitorAddress(req) {
+  return req.headers["cf-connecting-ip"] || req.socket.remoteAddress || "unknown";
+}
+
+// Create an account, then sign in right away (no confirmation email).
+async function signUp(req, res) {
+  const body = await readJson(req, SIGN_IN_BYTES);
+  const email = String(body.email || "").trim();
+  const password = String(body.password || "");
+  const problem = checkSignup(email, password);
+  if (problem) return sendJson(res, 400, { error: problem });
+
+  const address = visitorAddress(req);
+  if (!signupLimiter.take(address)) {
+    return sendJson(res, 429, { error: "Too many new accounts from this network. Try again in an hour." });
+  }
+  let created = false;
+  try {
+    const r = await supabase("/auth/v1/signup", { method: "POST", body: { email, password } });
+    created = r.ok;
+    if (!r.ok) {
+      const code = r.data?.error_code || "";
+      console.log(`[sign-up] refused (${r.status} ${code})`); // never log the email or password
+      if (r.status === 429) return sendJson(res, 429, { error: "Lots of people are signing up right now. Wait a few minutes and try again." });
+      if (code === "user_already_exists" || code === "email_exists") return sendJson(res, 409, { error: "That email already has an account. Sign in instead." });
+      if (code === "signup_disabled") return sendJson(res, 403, { error: "New accounts are turned off right now." });
+      if (code === "weak_password") return sendJson(res, 400, { error: "That password is too easy to guess. Try a longer one." });
+      return sendJson(res, 400, { error: "Couldn't create that account. Check the email and try again." });
+    }
+    // If "Confirm email" is on in Supabase, there's no session yet, so there's nothing to sign in with.
+    if (!r.data?.access_token) {
+      console.log("[sign-up] no session came back: turn off Confirm email in Supabase");
+      return sendJson(res, 503, { error: "New accounts aren't ready yet. Please try again later." });
+    }
+    setSessionCookies(req, res, r.data);
+    return sendJson(res, 200, { email: r.data.user.email });
+  } finally {
+    if (!created) signupLimiter.giveBack(address);
+  }
 }
 
 // Asking Supabase "who is this?" on every click would be slow, so remember answers for a minute.
@@ -716,9 +763,9 @@ const server = http.createServer(async (req, res) => {
     // Render checks this to know the app is running (no passcode, no data)
     if (req.method === "GET" && url.pathname === "/health") return sendJson(res, 200, { ok: true });
 
-    // Sign in with email + password. Accounts are invite-only: they're added in the Supabase dashboard.
+    // Sign in with email + password.
     if (req.method === "POST" && url.pathname === "/api/login") {
-      const { email = "", password = "" } = await readJson(req);
+      const { email = "", password = "" } = await readJson(req, SIGN_IN_BYTES);
       const r = await supabase("/auth/v1/token?grant_type=password", {
         method: "POST",
         body: { email: String(email).trim(), password: String(password) },
@@ -731,6 +778,9 @@ const server = http.createServer(async (req, res) => {
       setSessionCookies(req, res, r.data);
       return sendJson(res, 200, { email: r.data.user.email });
     }
+
+    // Create an account (anyone can)
+    if (req.method === "POST" && url.pathname === "/api/signup") return await signUp(req, res);
 
     if (req.method === "POST" && url.pathname === "/api/logout") {
       const { sk_access: access } = readCookies(req);

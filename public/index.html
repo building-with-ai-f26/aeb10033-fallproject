@@ -460,18 +460,21 @@
       <p class="account ph-no-capture" id="account" hidden>Signed in as <span id="who"></span> · <button type="button" id="signout-btn">Sign out</button></p>
     </header>
 
-    <!-- SIGN IN (accounts are invite-only, added in the Supabase dashboard) -->
+    <!-- SIGN IN or CREATE AN ACCOUNT (one form; the link under it switches between them) -->
     <section id="signin" class="card">
-      <h2>👋 Sign in</h2>
+      <h2 id="signin-title">👋 Sign in</h2>
+      <p>Turn recipe screenshots, links, and pasted text into a private cookbook you can search.</p>
       <form id="signin-form">
         <label for="signin-email">Email</label>
         <input id="signin-email" type="email" autocomplete="email" required />
         <label for="signin-password">Password</label>
         <input id="signin-password" type="password" autocomplete="current-password" required />
+        <p class="hint" id="signup-hint" hidden>At least 8 characters. Save it somewhere: there's no password reset yet. No confirmation email is sent.</p>
         <p class="signin-error" id="signin-error" role="alert"></p>
         <button id="signin-btn" class="btn" type="submit">Sign in</button>
       </form>
-      <p class="hint">Scrapbook Kitchen is invite-only for now.</p>
+      <p class="account"><span id="signin-switch-text">New here?</span> <button type="button" id="signin-switch">Create an account</button></p>
+      <p class="hint">This is a student project. Recipes you add are read by an AI service, and visits are recorded with PostHog to improve the app. What you type is hidden, but recipes on your screen can show in a recording.</p>
     </section>
 
     <!-- 1. ADD -->
@@ -1462,7 +1465,7 @@
     const plainFetch = window.fetch.bind(window);
     window.fetch = async (...args) => {
       const res = await plainFetch(...args);
-      if (res.status === 401 && args[0] !== "/api/login") showSignIn();
+      if (res.status === 401 && args[0] !== "/api/login" && args[0] !== "/api/signup") showSignIn();
       return res;
     };
 
@@ -1471,25 +1474,42 @@
       $("account").hidden = true;
     }
 
+    // One form does both jobs: sign in, or create an account.
+    let creatingAccount = false;
+    function setCreatingAccount(on) {
+      creatingAccount = on;
+      $("signin-title").textContent = on ? "🍋 Create an account" : "👋 Sign in";
+      $("signin-btn").textContent = on ? "Create account" : "Sign in";
+      $("signin-switch-text").textContent = on ? "Already have an account?" : "New here?";
+      $("signin-switch").textContent = on ? "Sign in" : "Create an account";
+      $("signup-hint").hidden = !on;
+      $("signin-password").autocomplete = on ? "new-password" : "current-password";
+      $("signin-error").textContent = "";
+    }
+    $("signin-switch").addEventListener("click", () => setCreatingAccount(!creatingAccount));
+
     $("signin-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       $("signin-error").textContent = "";
       $("signin-btn").disabled = true;
+      $("signin-switch").disabled = true;
       try {
-        const res = await fetch("/api/login", {
+        const res = await fetch(creatingAccount ? "/api/signup" : "/api/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: $("signin-email").value, password: $("signin-password").value }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Couldn't sign in.");
+        if (!res.ok) throw new Error(data.error || (creatingAccount ? "Couldn't create the account." : "Couldn't sign in."));
         $("signin-password").value = "";
-        track("signed_in");
+        track(creatingAccount ? "signed_up" : "signed_in");
+        setCreatingAccount(false);
         start();
       } catch (err) {
         $("signin-error").textContent = err.message;
       } finally {
         $("signin-btn").disabled = false;
+        $("signin-switch").disabled = false;
       }
     });
 
