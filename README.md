@@ -1,54 +1,84 @@
-# [Project Name]
+# Scrapbook Kitchen
 
-> **One-line pitch:** [Who is this for, and what job does it do for them?]
+**Your recipe scrapbook, from screenshots, cookbooks, and everything in between.**
 
-- **Builder:** [Your Name] (`@github-handle`)
-- **Pod:** [Pod Name / Number]
-- **Product Page & Living PRD:** [Add your GitHub Pages URL]
-- **App:** runs locally through Week 4; add a cloud URL in Build 5.
+Save recipes from screenshots, photos, links, or pasted text. AI turns each one into a clean recipe that you review, save, and can find again later.
 
-## Start here: Build 1
+- **Try it:** [aeb10033-fallproject.onrender.com](https://aeb10033-fallproject.onrender.com) (create a free account; the first visit can take up to a minute while the server wakes up)
+- **Product Page, living PRD, and build log:** [building-with-ai-f26.github.io/aeb10033-fallproject](https://building-with-ai-f26.github.io/aeb10033-fallproject/)
+- **Security audit:** [SECURITY.md](./SECURITY.md)
 
-**Due Monday, November 9 at noon, New York time.** No class November 3; keep building that week.
+![The Scrapbook Kitchen board: saved recipes grouped into chapters, with a photo on each card](./docs/build2recipelist.png)
 
-1. Join the [class organization](https://github.com/building-with-ai-f26), then use this template to create a **public** repo named `<netid>-<project-slug>`. Ask Christian or Hew if the organization is missing from the owner list.
-2. Set up Git and one coding agent during the week of October 27. Follow the [Icerynk setup guide](https://www.icerynk.com/c/fa26-tech-gb-2160-dm2-f2/content/pre-class-setup-github-openrouter-your-coding-agent).
-3. Publish [`docs/index.html`](./docs/index.html): **Settings → Pages → Deploy from a branch → main → /docs → Save**. When deployment finishes, open `https://building-with-ai-f26.github.io/<your-repo-name>/`.
-4. Fill in PRD v1: a reachable user, their painful before/after workflow, one core workflow, and three non-goals.
-5. Build a rough local prototype. Add a screenshot or GIF and an honest Build 1 log to the Product Page, including progress, learning, problems, costs, and hours.
-6. Push meaningful commits on **at least two separate days each week outside class**, including the November 3 break.
-7. Submit your **Product Page URL and repository URL in Icerynk**. Come ready to demo the prototype in two minutes on November 10.
+*Screenshot from Build 2.*
 
-Create your PostHog account in Week 1. Install it on the Product Page and local app in **Build 2**, then verify events. The Product Page is public from Build 1; the app can stay local through Week 4.
+## Who it's for
 
-## Repository map
+Home cooks and bakers who save recipes from social media, websites, cookbooks, and family cards, then can't find them again.
 
-| File / folder | Purpose |
+## How it works
+
+1. **Add** screenshots or photos, a recipe website link, or pasted text. (Links to social media posts can't be read; use screenshots.)
+2. **Review** the AI's draft. Anything it wasn't sure of is on a "Double-check these" list.
+3. **Save** it to a chapter, as "want to try," "favorite," or "tried, just OK."
+4. **Find** it later by searching titles, ingredients, tags, and your own notes.
+5. **Edit** it after cooking and add your notes.
+
+Nutrition per serving is copied from the source when it's shown. Otherwise it may be estimated by AI, labeled as an estimate, and can be off by 20–30%.
+
+## How good is the AI?
+
+I scored it on 10 test recipes against 4 rules. After I rewrote its instructions, the score went from **57 to 73 out of 80**. Handwriting is still its weakest spot, so review every draft before cooking from it. See [evals](./evals/README.md).
+
+## Privacy and limits
+
+- Each account sees only its own recipes and photos. The database enforces this, and I [tested it with a second account](./SECURITY.md#lock-test-second-account).
+- What you add is sent to an AI service (through OpenRouter) to be read.
+- Visits are recorded with PostHog. What you type is hidden, but recipes on your screen can show in a recording.
+- There's no password reset or delete-my-account button yet, and emails aren't confirmed.
+- Daily limits per account: 30 AI reads, 50 recipes, 20 chapters, and 150 photos. The whole app shares 100 AI reads a day.
+
+## Built with
+
+| Part | What |
 | --- | --- |
-| [`docs/index.html`](./docs/index.html) | Required public pitch, living PRD, and weekly build log. Update with actual work and evidence. |
-| [`Intent.md`](./Intent.md), [`Plan.md`](./Plan.md), [`journal/`](./journal/) | Optional drafting aids. No duplicate submission is required. |
-| [`AGENTS.md`](./AGENTS.md) | Local run commands, project context, and agent rules. Build 2 onward. |
-| [`tests/`](./tests/) | Verification guidance. Build 4 offers Track A domain evals **or** Track B user replays. |
-| [`SPONSOR_MEMO.md`](./SPONSOR_MEMO.md) | One-page recommendation backed by actual usage, full costs, and risks. Due December 14 at noon. |
+| Page | One HTML file with plain JavaScript ([`public/index.html`](./public/index.html)) |
+| Server | Node.js 22+, built-in modules only, no npm packages ([`server.js`](./server.js)), on Render |
+| Accounts, database, photos | Supabase, with Row Level Security ([`supabase/schema.sql`](./supabase/schema.sql)) |
+| AI | Claude Haiku 5.5 through OpenRouter, about $0.002 per recipe |
+| Analytics | PostHog |
 
-[Icerynk](https://www.icerynk.com/c/fa26-tech-gb-2160-dm2-f2/content) holds the assignment instructions and submissions.
+## Run it yourself
 
-## Local setup
+You need Node.js 22+, an [OpenRouter](https://openrouter.ai) API key, and a free [Supabase](https://supabase.com) project.
 
-Clone **your own repository** and ask your coding agent to document the exact install and run commands here and in `AGENTS.md`.
+1. Get the code:
+   ```bash
+   git clone https://github.com/building-with-ai-f26/aeb10033-fallproject.git
+   cd aeb10033-fallproject
+   cp .env.example .env
+   ```
+2. Open `.env` and fill in `OPENROUTER_API_KEY`, `SUPABASE_URL`, and `SUPABASE_PUBLISHABLE_KEY`. Never commit this file.
+3. In Supabase, paste [`supabase/schema.sql`](./supabase/schema.sql) into the SQL Editor and run it. In the sign-in settings, allow new users to sign up and turn off "Confirm email."
+4. Start it, then open http://localhost:3000:
+   ```bash
+   node server.js
+   ```
 
-```bash
-git clone https://github.com/building-with-ai-f26/<your-repo-name>.git
-cd <your-repo-name>
-```
+Run the tests with `node --test` (nothing to install). They use no AI and no saved data.
 
-To run Scrapbook Kitchen (needs Node.js 22+; no packages to install):
+## Where things are
 
-```bash
-cp .env.example .env   # then put your real OpenRouter key in .env
-node server.js         # then open http://localhost:3000
-```
+| Path | What's there |
+| --- | --- |
+| [`docs/`](./docs/) | Product Page: PRD, build log, screenshots |
+| [`SECURITY.md`](./SECURITY.md) | What's locked, what was checked, known risks |
+| [`evals/`](./evals/) | AI quality tests and scores |
+| [`tests/`](./tests/) | Automated tests and the two-account lock test |
+| [`AGENTS.md`](./AGENTS.md) | Instructions for AI coding agents, including shipping and rollback |
+| [`SPONSOR_MEMO.md`](./SPONSOR_MEMO.md) | Course sponsor memo |
+| [`Intent.md`](./Intent.md), [`Plan.md`](./Plan.md), [`journal/`](./journal/) | Optional class drafting files |
 
-Saved recipes and screenshots go in `data/`, which is git-ignored and stays on your computer.
+## About
 
-If your app needs API keys, use a local environment file such as `.env`. Keep private keys out of source code, browser code, screenshots, and commits. The template ignores `.env`; `.env.example` contains placeholders only.
+Built for Software Engineering with AI at NYU Stern, Fall 2026, with Claude Code.
