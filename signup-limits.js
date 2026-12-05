@@ -2,7 +2,7 @@
 // accounts one internet address can make per hour. People on the same Wi-Fi often share an address.
 // The counts live in memory, so they reset whenever the server restarts.
 
-const SIGNUPS_PER_HOUR = 5;
+const SIGNUPS_PER_HOUR = 5; // the default; Render's SIGNUPS_PER_HOUR setting can change it
 const HOUR = 60 * 60 * 1000;
 const MAX_ADDRESSES = 5000; // so the list can't grow forever
 

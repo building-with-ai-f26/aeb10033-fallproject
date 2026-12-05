@@ -61,7 +61,8 @@
 - **Sign-in attempts are only limited by Supabase's built-in rate limits.** There's no lockout after many wrong passwords. All sign-ins reach Supabase from my server's address, so those limits are probably shared by everyone using the app: a busy moment, or someone misusing the form, could make others wait.
 - **Emails aren't confirmed.** Someone can sign up with a fake email, or with an email that isn't theirs. Supabase's built-in email only reaches my own project team, so confirming would need a paid or outside email service.
 - **No password reset and no delete-my-account button.** I can do both by hand in Supabase.
-- **The sign-up limit can be passed.** It lives in memory, so it resets when Render restarts, and someone could use many networks or call Supabase directly if they learned the publishable key. The app-wide AI limit (100 a day) still holds down spending through the app.
+- **The sign-up limit can be passed.** It lives in memory, so it resets when Render restarts, and someone could use many networks or call Supabase directly if they learned the publishable key. The app-wide AI limit (100 a day by default) still holds down spending through the app.
+- **Limits can be raised for busy days.** `APP_DAILY_AI_LIMIT` and `SIGNUPS_PER_HOUR` are Render settings, so a higher Demo Day limit stays until I remove it. Settings that aren't positive whole numbers fall back to the defaults. The $10 key limit caps spending no matter what.
 - **Sign-up says when an email already has an account.** That helps people who forgot, but lets someone check whether an email is registered.
 - **Storage is shared.** Supabase's free 1 GB covers every account, so many accounts could fill it despite the daily save limits.
 - **Session recordings can show recipes.** PostHog hides what people type and their email, but recipes on screen can appear. The sign-in card says so.

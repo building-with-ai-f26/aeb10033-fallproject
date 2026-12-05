@@ -64,7 +64,8 @@ data/                Private, git-ignored: old local recipes, chapters, and phot
 
 ## 4. Shipping
 - **Where it runs:** Render web service `aeb10033-fallproject` (free plan, Virginia), deploying `main` automatically on every merge. Build command `node --version` (nothing to install); start command `node server.js`; health check `/health`.
-- **Live settings** are Render environment variables, never files: `OPENROUTER_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `POSTHOG_KEY`, `HOST=0.0.0.0`, `NODE_VERSION=22`, optional `DAILY_AI_LIMIT`.
+- **Live settings** are Render environment variables, never files: `OPENROUTER_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `POSTHOG_KEY`, `HOST=0.0.0.0`, `NODE_VERSION=22`, optional `DAILY_AI_LIMIT`, `APP_DAILY_AI_LIMIT`, `SIGNUPS_PER_HOUR`.
+- **Busy days (like Demo Day):** raise `APP_DAILY_AI_LIMIT` (e.g. 300) and `SIGNUPS_PER_HOUR` (e.g. 40) in Render's Environment tab, and Supabase's sign-up and sign-in rate limit (Authentication → Rate Limits). Afterward, remove the two Render settings and put Supabase's limit back. Saving a Render setting restarts the app (about 30 seconds) and resets the in-memory sign-up counts.
 - **Flow:** feature branch → `node --test` → I test locally in the browser → I say "commit" → PR with the template → I merge → Render deploys → check `/health` and sign in on my phone.
 - **Database changes:** edit `supabase/schema.sql` and say so in the PR; I run it in the Supabase SQL Editor before merging code that needs it. Never turn off Row Level Security.
 - **Rollback:** in Render, Events → pick the last good deploy → Rollback. Data lives in Supabase, so rolling back code never loses recipes. Tested Dec 3, 2026: back in 10.8 seconds, forward again (Manual Deploy → Deploy latest commit) in 39.2 seconds. Afterward, check that Auto-Deploy is back on.
