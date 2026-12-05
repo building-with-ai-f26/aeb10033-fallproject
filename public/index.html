@@ -750,9 +750,8 @@
           cost_usd: data.usage.cost_usd,
           seconds: secondsSoFar(),
         });
-        const u = data.usage;
-        $("extract-status").textContent =
-          `Done in ${secondsSoFar()} seconds! Cost: $${u.cost_usd != null ? u.cost_usd.toFixed(4) : "unknown"} (${u.input_tokens} in / ${u.output_tokens} out tokens, ${u.model})`;
+        // The cost goes to PostHog above (cost_usd) for me; people using the app don't need to see it.
+        $("extract-status").textContent = `Done in ${secondsSoFar()} seconds! Check the draft below.`;
       } catch (err) {
         $("extract-status").innerHTML = `<span class="error">${esc(err.message)}</span>`;
         track("recipe_read_failed", { seconds: secondsSoFar(), from_link: Boolean(link), screenshots: images.length, pasted_text: Boolean(text.trim()), error: err.message });
