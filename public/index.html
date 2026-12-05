@@ -215,6 +215,7 @@
     .status-msg { margin-top: 14px; color: var(--muted); font-size: 14px; font-weight: 600; }
     .error { color: #b42318; }
     .loading { display: inline-flex; align-items: center; gap: 8px; }
+    .loading-time { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; color: var(--muted); }
     .loading .spin { display: inline-block; font-size: 20px; animation: stir 0.9s ease-in-out infinite; }
     @keyframes stir { 0%, 100% { transform: rotate(-20deg); } 50% { transform: rotate(20deg); } }
 
@@ -712,13 +713,23 @@
         return;
       }
       $("extract-btn").disabled = true;
+      // A session replay showed a tester waiting 37 seconds with no idea how long was left,
+      // so the message says how long to expect and counts the seconds.
+      const startedAt = Date.now();
+      const secondsSoFar = () => Math.round((Date.now() - startedAt) / 1000);
       let i = 0;
+      let message = "";
       const showLoading = () => {
+        if (secondsSoFar() % 2 === 0 || !message) message = LOADING_MESSAGES[i++ % LOADING_MESSAGES.length];
+        const seconds = secondsSoFar();
+        const time = seconds < 60
+          ? `This can take up to a minute. ${seconds} seconds so far.`
+          : `Taking longer than usual, still reading. ${seconds} seconds so far.`;
         $("extract-status").innerHTML =
-          `<span class="loading"><span class="spin" aria-hidden="true">🥄</span>${LOADING_MESSAGES[i++ % LOADING_MESSAGES.length]}</span>`;
+          `<span class="loading"><span class="spin" aria-hidden="true">🥄</span>${message}</span><span class="loading-time" aria-live="off">${time}</span>`;
       };
       showLoading();
-      const loadingTimer = setInterval(showLoading, 2200);
+      const loadingTimer = setInterval(showLoading, 1000);
       try {
         const res = await fetch("/api/extract", {
           method: "POST",
@@ -737,13 +748,14 @@
           uncertain_items: data.recipe.uncertain.length,
           website_photo: Boolean(data.photo_url),
           cost_usd: data.usage.cost_usd,
+          seconds: secondsSoFar(),
         });
         const u = data.usage;
         $("extract-status").textContent =
-          `Done! Cost: $${u.cost_usd != null ? u.cost_usd.toFixed(4) : "unknown"} (${u.input_tokens} in / ${u.output_tokens} out tokens, ${u.model})`;
+          `Done in ${secondsSoFar()} seconds! Cost: $${u.cost_usd != null ? u.cost_usd.toFixed(4) : "unknown"} (${u.input_tokens} in / ${u.output_tokens} out tokens, ${u.model})`;
       } catch (err) {
         $("extract-status").innerHTML = `<span class="error">${esc(err.message)}</span>`;
-        track("recipe_read_failed", { from_link: Boolean(link), screenshots: images.length, pasted_text: Boolean(text.trim()), error: err.message });
+        track("recipe_read_failed", { seconds: secondsSoFar(), from_link: Boolean(link), screenshots: images.length, pasted_text: Boolean(text.trim()), error: err.message });
       } finally {
         clearInterval(loadingTimer);
         $("extract-btn").disabled = false;
