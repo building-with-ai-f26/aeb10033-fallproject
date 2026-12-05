@@ -152,6 +152,19 @@
       border-radius: 8px;
       margin: 12px 0 4px;
     }
+    .video-wrap {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      margin: 12px 0 4px;
+    }
+    .video-wrap iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      border-radius: 8px;
+    }
     .table-wrap { overflow-x: auto; margin: 12px 0 20px; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--card); }
     th, td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
@@ -184,7 +197,13 @@
       <h2>Product Showcase (Prototype / Live App / 2-Min Video)</h2>
       <p>
         <strong>Current Status:</strong> Build 5: open to anyone, with a tested rollback. Build 4: recipe reading measured and improved (<a href="#evals">57 → 73 out of 80</a>), plus nutrition per serving. Live on the internet at <a href="https://aeb10033-fallproject.onrender.com">aeb10033-fallproject.onrender.com</a> (anyone can create an account)<br />
-        <strong>Demo:</strong> Screenshots of the app (taken in Build 2). Each account has its own private recipes and photos. See the <a href="https://github.com/building-with-ai-f26/aeb10033-fallproject/blob/main/SECURITY.md">security audit</a>.
+        <strong>2-minute video:</strong> the problem, one recipe read and saved on the live app, and the evidence (<a href="https://youtu.be/TQDlSmhO8ic">watch on YouTube</a>).
+      </p>
+      <div class="video-wrap">
+        <iframe src="https://www.youtube-nocookie.com/embed/TQDlSmhO8ic" title="Scrapbook Kitchen 2-minute demo" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+      </div>
+      <p>
+        <strong>Screenshots:</strong> taken in Build 2, so the newer parts (sign-up, nutrition, editing) are shown in the video. Each account has its own private recipes and photos. See the <a href="https://github.com/building-with-ai-f26/aeb10033-fallproject/blob/main/SECURITY.md">security audit</a>.
       </p>
       <img class="showcase-img" src="build2abovethefold.png" alt="Scrapbook Kitchen's Add a recipe step: a drop zone for screenshots, a box for a recipe link, and a box for pasted recipe text" />
       <p class="meta">1. Add a recipe from screenshots, a website link, or pasted text. AI reads it into a draft I review before saving.</p>
@@ -419,13 +438,23 @@
       <div class="log-entry">
         <h3>Build 5 · Ship.installer: Launch Ops, Rollback Check & 2-Min Video (Due Dec 7)</h3>
         <ul>
-          <li><strong>Open to anyone:</strong> strangers can create their own account instead of waiting for an invite. Before opening it, I added an app-wide limit of 100 AI reads a day (PR #25), because a per-account limit alone can be beaten by making many accounts. Sign-up is limited to 5 new accounts per hour per network. I skipped confirmation emails because Supabase's built-in email only reaches my own project team, so there's no password reset yet. Someone who hadn't seen the app tried it without my help, and everything worked for them.</li>
+          <li><strong>Open to anyone:</strong> strangers can create their own account instead of waiting for an invite. Before opening it, I added an app-wide limit of 100 AI reads a day (PR #25), because a per-account limit alone can be beaten by making many accounts. Sign-up is limited to 5 new accounts per hour per network. I skipped confirmation emails because Supabase's built-in email only reaches my own project team, so there's no password reset yet. </li>
+          <li><strong>First outside tester:</strong> a family member created an account on their phone, read a recipe from a website, and saved it without my help. PostHog recorded each step (<code>signed_up</code>, <code>recipe_read</code>, <code>recipe_saved</code>), with typing hidden.
+            <img class="showcase-img" src="build5-posthog-tester.png" alt="Two PostHog session replays of the tester on a phone. The first shows the Create an account form and a signed_up event. The second shows the Review and fix step for a chocolate recipe, with Recipe_read 37 seconds after Read my recipe was pressed, then Recipe_saved." />
+          </li>
+          <li><strong>Build and runtime logs:</strong> Render keeps both. The build log shows each deploy cloning the merged commit and checking the Node version; the runtime log shows the app's startup line with its model and limits, which is how I check a settings change took effect.
+            <img class="showcase-img" src="build5-build-log.png" alt="Render's page for the deploy of PR #29: Deploy succeeded, Live, Auto-Deploy trigger, 23.9 seconds, with the build log below it cloning the repo and installing Node.js 22." />
+            <img class="showcase-img" src="build5-runtime-logs.png" alt="Render's runtime logs after a restart: the app's startup line lists the model, analytics on, 30 AI reads per account and 100 for the app, and daily save limits, followed by Your service is live." />
+          </li>
           <li><strong>Rollback check (Dec 3):</strong> I rolled the live app back in Render from PR #27 to PR #25, the version before open sign-up. The rollback took 10.8 seconds. "Create an account" was gone and my recipes were still there, because data lives in Supabase, not in the code. Then I redeployed the latest version, which took 39.2 seconds, and sign-up came back. The rollback turned off Render's automatic deploys, so I turned them back on. Checking that setting is now part of my steps.
             <img class="showcase-img" src="build5-rollback.png" alt="Render's Deploys page right after the rollback: PR #25 (e2dcbdb) is live, its trigger is Rollback, and it took 10.8 seconds. A notice says Auto-Deploy was disabled because of the rollback." />
           </li>
           <li><strong>Launch Ops & Safety:</strong> rechecked Dec 3. A search of all git history and of the live app and this page found no secret keys. <code>.env</code> was never committed. OpenRouter confirms my key's $10 limit, with $0.17 used so far. The second-account lock test passed again with an account made through the new sign-up form (<a href="https://github.com/building-with-ai-f26/aeb10033-fallproject/blob/main/SECURITY.md">SECURITY.md</a>).</li>
-          <li><strong>2-Minute Video & Final Polish:</strong> [Link/embed above]</li>
-          <li><strong>Cost & time this week:</strong> ≈ $5.51 ($5.50 Claude Code, my share of a $22/month Pro plan, + about $0.01 OpenRouter for testing) · 1 hour</li>
+          <li><strong>2-Minute Video & Final Polish:</strong> <a href="#live-demo">embedded above</a> (<a href="https://youtu.be/TQDlSmhO8ic">YouTube</a>). Polish this week: a rewritten README, a seconds counter while a recipe is read (PR #30), Render settings to raise the shared limits for Demo Day (PR #31), and hiding AI cost and token counts from people using the app (PR #32).</li>
+          <li><strong>Things learned with AI:</strong> a rollback in Render is fast because the code is the only thing that changes; recipes live in Supabase, so nothing is lost. Free services have quiet limits: Supabase's built-in email only reaches my own team, and Render's free plan sleeps, so the first visit can take up to a minute. Watching one session replay told me more than the event counts did.</li>
+          <li><strong>What broke:</strong> the first sign-up said "Lots of people are signing up right now," even though nobody else was. Supabase's "Confirm email" setting was still on and its email limit was used up, so I turned it off and changed the message. My tester's recipe took 37 seconds to read with nothing but a spinner, so the app now says it can take up to a minute and counts the seconds (PR #30). That doesn't make reading faster; it makes the wait clear. The "Done" message also showed AI cost and token counts that only matter to me, so I hid them (PR #32).</li>
+          <li><strong>PRD v5 changes:</strong> accounts are open to anyone, with app-wide limits on AI reads and new accounts so cost stays capped. Password reset stays "later," because it needs a real email service.</li>
+          <li><strong>Cost & time this week:</strong> ≈ $5.51 ($5.50 Claude Code, my share of a $22/month Pro plan, + about $0.01 OpenRouter for testing) · 4 hours</li>
         </ul>
       </div>
     </section>
