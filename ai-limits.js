@@ -2,7 +2,14 @@
 // someone could get around the account limit by making many accounts.
 // Both count reads from the last 24 hours in the ai_reads table (see supabase/schema.sql).
 
-const APP_DAILY_AI_LIMIT = 100;
+const APP_DAILY_AI_LIMIT = 100; // the default; Render's APP_DAILY_AI_LIMIT setting can change it
+
+// Turns a limit setting from .env or Render into a whole number. If it's missing or isn't a
+// positive whole number (like "abc", "0", or "2.5"), the default is used instead.
+function limitSetting(value, fallback) {
+  const text = String(value ?? "").trim();
+  return /^[1-9]\d*$/.test(text) ? Number(text) : fallback;
+}
 
 // mine: this account's reads. everyone: all accounts' reads together.
 // Returns "" if one more read is allowed, or a message saying why not.
@@ -17,4 +24,4 @@ function checkAiReads({ mine, everyone, accountLimit, appLimit = APP_DAILY_AI_LI
   return "";
 }
 
-module.exports = { APP_DAILY_AI_LIMIT, checkAiReads };
+module.exports = { APP_DAILY_AI_LIMIT, limitSetting, checkAiReads };

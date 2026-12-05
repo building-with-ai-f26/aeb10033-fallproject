@@ -45,6 +45,6 @@ test("a sign-up that failed doesn't use up the limit", () => {
   assert.equal(limiter.take("1.1.1.1"), true);
 });
 
-test("the real limit is 5 an hour", () => {
+test("the default limit is 5 an hour", () => {
   assert.equal(SIGNUPS_PER_HOUR, 5);
 });

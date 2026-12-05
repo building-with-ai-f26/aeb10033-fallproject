@@ -11,8 +11,8 @@ const { shortTime } = require("./recipe-time.js");
 const { safeFetch, BlockedLinkError } = require("./safe-fetch.js");
 const { NUTRITION_RULE, NUTRITION_SCHEMA, cleanNutrition } = require("./nutrition.js");
 const { SAVE_LIMITS, checkSaves } = require("./save-limits.js");
-const { checkSignup, makeSignupLimiter } = require("./signup-limits.js");
-const { APP_DAILY_AI_LIMIT, checkAiReads } = require("./ai-limits.js");
+const { SIGNUPS_PER_HOUR, checkSignup, makeSignupLimiter } = require("./signup-limits.js");
+const { APP_DAILY_AI_LIMIT, limitSetting, checkAiReads } = require("./ai-limits.js");
 
 // ---- Settings (secrets come from .env, never from this file) ----
 try {
@@ -32,6 +32,10 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "").replac
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "";
 // Most AI recipe reads one account can do in 24 hours, so a leaked password can't run up the bill.
 const DAILY_AI_LIMIT = Number(process.env.DAILY_AI_LIMIT) || 30;
+// Limits shared by everyone. Raise them in Render's Environment tab for busy days like Demo Day,
+// then remove them to go back to the defaults (100 AI reads a day, 5 new accounts per hour per network).
+const APP_AI_LIMIT = limitSetting(process.env.APP_DAILY_AI_LIMIT, APP_DAILY_AI_LIMIT);
+const SIGNUP_LIMIT = limitSetting(process.env.SIGNUPS_PER_HOUR, SIGNUPS_PER_HOUR);
 const MAX_UPLOAD_BYTES = 40 * 1024 * 1024; // 40 MB, plenty for ~10 resized screenshots
 // Optional analytics. The PostHog project key (phc_...) is public, but it lives in .env so it's set in one place.
 const POSTHOG_KEY = process.env.POSTHOG_KEY || "";
@@ -578,7 +582,7 @@ function clearSessionCookies(req, res) {
 
 // Sign-in and sign-up are open to strangers, so their requests are kept small.
 const SIGN_IN_BYTES = 10 * 1024;
-const signupLimiter = makeSignupLimiter();
+const signupLimiter = makeSignupLimiter({ max: SIGNUP_LIMIT });
 
 // The visitor's internet address. On Render, Cloudflare sets this header itself, so visitors can't fake it.
 function visitorAddress(req) {
@@ -604,6 +608,8 @@ async function signUp(req, res) {
     if (!r.ok) {
       const code = r.data?.error_code || "";
       console.log(`[sign-up] refused (${r.status} ${code})`); // never log the email or password
+      // Supabase's built-in email is nearly used up: "Confirm email" is probably on (it should be off).
+      if (code === "over_email_send_rate_limit") return sendJson(res, 503, { error: "New accounts aren't ready yet. Please try again later." });
       if (r.status === 429) return sendJson(res, 429, { error: "Lots of people are signing up right now. Wait a few minutes and try again." });
       if (code === "user_already_exists" || code === "email_exists") return sendJson(res, 409, { error: "That email already has an account. Sign in instead." });
       if (code === "signup_disabled") return sendJson(res, 403, { error: "New accounts are turned off right now." });
@@ -730,7 +736,7 @@ async function useAiRead(user) {
   // The database's lock rules hide other accounts' rows, so it only tells us the total.
   const total = await supabase("/rest/v1/rpc/app_ai_reads_today", { method: "POST", token: user.token, body: {} });
   if (!total.ok) throw new Error(`Couldn't check the app's daily AI limit (${total.status}).`);
-  const message = checkAiReads({ mine: recent.data.length, everyone: total.data, accountLimit: DAILY_AI_LIMIT });
+  const message = checkAiReads({ mine: recent.data.length, everyone: total.data, accountLimit: DAILY_AI_LIMIT, appLimit: APP_AI_LIMIT });
   if (message) throw new UserError(message, 429);
   const added = await supabase("/rest/v1/ai_reads", { method: "POST", token: user.token, body: {}, headers: { Prefer: "return=minimal" } });
   if (!added.ok) throw new Error(`Couldn't record the AI read (${added.status}).`);
@@ -1043,7 +1049,7 @@ const server = http.createServer(async (req, res) => {
 // to reuse the AI step without starting a server.
 if (require.main === module) {
   server.listen(PORT, HOST, () => {
-    console.log(`Scrapbook Kitchen running at http://localhost:${PORT} (model: ${MODEL}, analytics: ${POSTHOG_KEY ? "on" : "off"}, daily AI limit: ${DAILY_AI_LIMIT} per account and ${APP_DAILY_AI_LIMIT} for the app, daily save limits: ${SAVE_LIMITS.recipe} recipes, ${SAVE_LIMITS.chapter} chapters, ${SAVE_LIMITS.photo} photos)`);
+    console.log(`Scrapbook Kitchen running at http://localhost:${PORT} (model: ${MODEL}, analytics: ${POSTHOG_KEY ? "on" : "off"}, daily AI limit: ${DAILY_AI_LIMIT} per account and ${APP_AI_LIMIT} for the app, daily save limits: ${SAVE_LIMITS.recipe} recipes, ${SAVE_LIMITS.chapter} chapters, ${SAVE_LIMITS.photo} photos, new accounts: ${SIGNUP_LIMIT} per hour per network)`);
   });
 }
 
